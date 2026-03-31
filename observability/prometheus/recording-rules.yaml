@@ -1,0 +1,52 @@
+# Recording Rules for Commerce Platform
+# Pre-compute expensive queries for dashboard performance.
+groups:
+  - name: commerce_recording_rules
+    interval: 30s
+    rules:
+      # Request rate per service
+      - record: commerce:http_requests:rate5m
+        expr: |
+          sum(rate(http_requests_total{namespace="commerce"}[5m])) by (service)
+
+      # Error rate per service
+      - record: commerce:http_errors:rate5m
+        expr: |
+          sum(rate(http_requests_total{namespace="commerce", code=~"5.."}[5m])) by (service)
+
+      # Error ratio per service
+      - record: commerce:http_error_ratio:rate5m
+        expr: |
+          commerce:http_errors:rate5m / commerce:http_requests:rate5m
+
+      # Latency p50 per service
+      - record: commerce:http_latency_p50:rate5m
+        expr: |
+          histogram_quantile(0.50,
+            sum(rate(http_request_duration_seconds_bucket{namespace="commerce"}[5m]))
+            by (service, le)
+          )
+
+      # Latency p99 per service
+      - record: commerce:http_latency_p99:rate5m
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket{namespace="commerce"}[5m]))
+            by (service, le)
+          )
+
+      # Availability per service (30-day rolling)
+      - record: commerce:availability:ratio30d
+        expr: |
+          1 - (
+            sum(increase(http_requests_total{namespace="commerce", code=~"5.."}[30d])) by (service)
+            /
+            sum(increase(http_requests_total{namespace="commerce"}[30d])) by (service)
+          )
+
+      # Error budget remaining per service (monthly)
+      - record: commerce:error_budget_remaining:ratio
+        expr: |
+          1 - (
+            commerce:http_error_ratio:rate5m / (1 - 0.9995)
+          )

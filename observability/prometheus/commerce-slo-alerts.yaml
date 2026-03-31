@@ -1,0 +1,185 @@
+# Commerce Platform SLO Alerting Rules
+# Monitors latency, availability, and error rate SLIs
+# for checkout, catalog, and payment services.
+groups:
+  - name: commerce_slo_alerts
+    interval: 15s
+    rules:
+      # --- Checkout Service SLOs ---
+      - alert: CheckoutLatencyP99High
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket{
+              service="checkout-service",
+              handler!~"/healthz.*"
+            }[5m])) by (le)
+          ) > 0.200
+        for: 5m
+        labels:
+          severity: warning
+          service: checkout-service
+          slo: latency
+          team: commerce-sre
+        annotations:
+          summary: "Checkout service p99 latency exceeds 200ms SLO"
+          description: "Checkout p99 latency is {{ $value | humanizeDuration }} (SLO: 200ms)"
+          runbook: "https://runbooks.internal/commerce/checkout-latency-high"
+
+      - alert: CheckoutLatencyP99Critical
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket{
+              service="checkout-service",
+              handler!~"/healthz.*"
+            }[5m])) by (le)
+          ) > 0.500
+        for: 2m
+        labels:
+          severity: critical
+          service: checkout-service
+          slo: latency
+          team: commerce-sre
+        annotations:
+          summary: "CRITICAL: Checkout p99 latency exceeds 500ms"
+          description: "Checkout p99 latency is {{ $value | humanizeDuration }}. Revenue impact likely."
+          runbook: "https://runbooks.internal/commerce/checkout-latency-critical"
+
+      - alert: CheckoutAvailabilityBreach
+        expr: |
+          (
+            sum(rate(http_requests_total{service="checkout-service", code=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{service="checkout-service"}[5m]))
+          ) > 0.001
+        for: 3m
+        labels:
+          severity: critical
+          service: checkout-service
+          slo: availability
+          team: commerce-sre
+        annotations:
+          summary: "Checkout availability below 99.9% SLO"
+          description: "Checkout error rate is {{ $value | humanizePercentage }}. SLO: 99.9%"
+
+      - alert: CheckoutErrorRateHigh
+        expr: |
+          sum(rate(http_requests_total{service="checkout-service", code=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total{service="checkout-service"}[5m]))
+          > 0.001
+        for: 5m
+        labels:
+          severity: warning
+          service: checkout-service
+          slo: error_rate
+        annotations:
+          summary: "Checkout error rate above 0.1% threshold"
+
+      # --- Payment Service SLOs ---
+      - alert: PaymentLatencyP99High
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket{
+              service="payment-service"
+            }[5m])) by (le)
+          ) > 0.300
+        for: 3m
+        labels:
+          severity: critical
+          service: payment-service
+          slo: latency
+          team: commerce-sre
+        annotations:
+          summary: "Payment service p99 latency exceeds 300ms SLO"
+          description: "Payment p99 latency: {{ $value | humanizeDuration }}. Direct revenue impact."
+          runbook: "https://runbooks.internal/commerce/payment-latency-high"
+
+      - alert: PaymentAvailabilityBreach
+        expr: |
+          (
+            sum(rate(http_requests_total{service="payment-service", code=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{service="payment-service"}[5m]))
+          ) > 0.0001
+        for: 2m
+        labels:
+          severity: critical
+          service: payment-service
+          slo: availability
+          team: commerce-sre
+        annotations:
+          summary: "CRITICAL: Payment availability below 99.99% SLO"
+          description: "Payment error rate: {{ $value | humanizePercentage }}. Immediate action required."
+          runbook: "https://runbooks.internal/commerce/payment-availability"
+
+      - alert: PaymentErrorRateHigh
+        expr: |
+          sum(rate(http_requests_total{service="payment-service", code=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total{service="payment-service"}[5m]))
+          > 0.0001
+        for: 2m
+        labels:
+          severity: critical
+          service: payment-service
+          slo: error_rate
+        annotations:
+          summary: "Payment error rate above 0.01% threshold"
+
+      # --- Catalog Service SLOs ---
+      - alert: CatalogLatencyP99High
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket{
+              service="catalog-service"
+            }[5m])) by (le)
+          ) > 0.150
+        for: 5m
+        labels:
+          severity: warning
+          service: catalog-service
+          slo: latency
+          team: commerce-sre
+        annotations:
+          summary: "Catalog service p99 latency exceeds 150ms SLO"
+
+      - alert: CatalogAvailabilityBreach
+        expr: |
+          (
+            sum(rate(http_requests_total{service="catalog-service", code=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{service="catalog-service"}[5m]))
+          ) > 0.0001
+        for: 3m
+        labels:
+          severity: warning
+          service: catalog-service
+          slo: availability
+        annotations:
+          summary: "Catalog availability below 99.99% SLO"
+
+      # --- Cross-Service SLOs ---
+      - alert: CommerceHighErrorBudgetBurn
+        expr: |
+          sum(rate(http_requests_total{namespace="commerce", code=~"5.."}[1h]))
+          /
+          sum(rate(http_requests_total{namespace="commerce"}[1h]))
+          > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          team: commerce-sre
+        annotations:
+          summary: "Commerce platform burning error budget at >1%/hour"
+          description: "Overall commerce error rate: {{ $value | humanizePercentage }}. SLO breach imminent."
+
+      - alert: CommerceCircuitBreakerOpen
+        expr: |
+          circuit_breaker_state{namespace="commerce"} == 1
+        for: 1m
+        labels:
+          severity: warning
+          team: commerce-sre
+        annotations:
+          summary: "Circuit breaker open for {{ $labels.downstream_service }}"
+          description: "Service {{ $labels.service }} circuit breaker to {{ $labels.downstream_service }} is OPEN"

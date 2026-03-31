@@ -1,0 +1,198 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "commerce-platform-overview",
+    "title": "Commerce Platform SRE Dashboard",
+    "description": "SLO monitoring for checkout, catalog, and payment services",
+    "tags": ["commerce", "sre", "slo"],
+    "timezone": "utc",
+    "refresh": "30s",
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "Commerce Services - Request Rate",
+        "type": "timeseries",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+        "targets": [
+          {
+            "expr": "commerce:http_requests:rate5m",
+            "legendFormat": "{{ service }}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "reqps",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "green", "value": null},
+                {"color": "yellow", "value": 5000},
+                {"color": "red", "value": 10000}
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 2,
+        "title": "Commerce Services - Error Rate",
+        "type": "timeseries",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+        "targets": [
+          {
+            "expr": "commerce:http_error_ratio:rate5m * 100",
+            "legendFormat": "{{ service }}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "green", "value": null},
+                {"color": "yellow", "value": 0.05},
+                {"color": "red", "value": 0.1}
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 3,
+        "title": "Checkout Latency (p99 vs SLO)",
+        "type": "timeseries",
+        "gridPos": {"h": 8, "w": 8, "x": 0, "y": 8},
+        "targets": [
+          {
+            "expr": "commerce:http_latency_p99:rate5m{service='checkout-service'} * 1000",
+            "legendFormat": "p99 Latency"
+          },
+          {
+            "expr": "200",
+            "legendFormat": "SLO Target (200ms)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {"unit": "ms"}
+        }
+      },
+      {
+        "id": 4,
+        "title": "Payment Latency (p99 vs SLO)",
+        "type": "timeseries",
+        "gridPos": {"h": 8, "w": 8, "x": 8, "y": 8},
+        "targets": [
+          {
+            "expr": "commerce:http_latency_p99:rate5m{service='payment-service'} * 1000",
+            "legendFormat": "p99 Latency"
+          },
+          {
+            "expr": "300",
+            "legendFormat": "SLO Target (300ms)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {"unit": "ms"}
+        }
+      },
+      {
+        "id": 5,
+        "title": "Catalog Latency (p99 vs SLO)",
+        "type": "timeseries",
+        "gridPos": {"h": 8, "w": 8, "x": 16, "y": 8},
+        "targets": [
+          {
+            "expr": "commerce:http_latency_p99:rate5m{service='catalog-service'} * 1000",
+            "legendFormat": "p99 Latency"
+          },
+          {
+            "expr": "150",
+            "legendFormat": "SLO Target (150ms)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {"unit": "ms"}
+        }
+      },
+      {
+        "id": 6,
+        "title": "Service Availability (30-day rolling)",
+        "type": "stat",
+        "gridPos": {"h": 6, "w": 24, "x": 0, "y": 16},
+        "targets": [
+          {
+            "expr": "commerce:availability:ratio30d * 100",
+            "legendFormat": "{{ service }}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "decimals": 3,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "red", "value": null},
+                {"color": "yellow", "value": 99.9},
+                {"color": "green", "value": 99.95}
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 7,
+        "title": "Error Budget Remaining",
+        "type": "gauge",
+        "gridPos": {"h": 6, "w": 12, "x": 0, "y": 22},
+        "targets": [
+          {
+            "expr": "commerce:error_budget_remaining:ratio * 100",
+            "legendFormat": "{{ service }}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "red", "value": null},
+                {"color": "yellow", "value": 25},
+                {"color": "green", "value": 50}
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 8,
+        "title": "Circuit Breaker Status",
+        "type": "state-timeline",
+        "gridPos": {"h": 6, "w": 12, "x": 12, "y": 22},
+        "targets": [
+          {
+            "expr": "circuit_breaker_state{namespace='commerce'}",
+            "legendFormat": "{{ service }} → {{ downstream_service }}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {"type": "value", "options": {"0": {"text": "CLOSED", "color": "green"}}},
+              {"type": "value", "options": {"1": {"text": "OPEN", "color": "red"}}},
+              {"type": "value", "options": {"2": {"text": "HALF-OPEN", "color": "yellow"}}}
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

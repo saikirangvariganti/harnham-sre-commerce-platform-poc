@@ -1,0 +1,35 @@
+# PodDisruptionBudgets for Commerce Services
+# Ensure minimum availability during node maintenance and upgrades.
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: checkout-pdb
+  namespace: commerce
+spec:
+  minAvailable: 3
+  selector:
+    matchLabels:
+      app: checkout-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: payment-pdb
+  namespace: commerce
+spec:
+  minAvailable: 4
+  selector:
+    matchLabels:
+      app: payment-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: catalog-pdb
+  namespace: commerce
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: catalog-service

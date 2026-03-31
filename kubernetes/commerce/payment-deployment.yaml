@@ -1,0 +1,79 @@
+# Payment Service Deployment
+# Revenue-critical service with strict resource limits,
+# anti-affinity rules, and enhanced health checks.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+  namespace: commerce
+  labels:
+    app: payment-service
+    tier: backend
+    criticality: revenue
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+spec:
+  replicas: 5
+  revisionHistoryLimit: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: payment-service
+  template:
+    metadata:
+      labels:
+        app: payment-service
+        tier: backend
+        criticality: revenue
+    spec:
+      terminationGracePeriodSeconds: 90
+      containers:
+        - name: payment
+          image: commerce/payment-service:latest
+          ports:
+            - containerPort: 8080
+              name: http
+          resources:
+            requests:
+              cpu: "1000m"
+              memory: "1Gi"
+            limits:
+              cpu: "4000m"
+              memory: "4Gi"
+          readinessProbe:
+            httpGet:
+              path: /healthz/ready
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz/live
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          env:
+            - name: SERVICE_NAME
+              value: "payment-service"
+            - name: RETRY_MAX_ATTEMPTS
+              value: "3"
+            - name: RETRY_BACKOFF_MS
+              value: "100"
+            - name: BULKHEAD_MAX_CONCURRENT
+              value: "50"
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - payment-service
+              topologyKey: kubernetes.io/hostname
